@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
 public class RabbitMQConfig {
 
     /** Topic exchange used for incoming readings (producer publishes here). */
-    public static final String EXCHANGE_NAME = "readings.topic";
+    public static final String EXCHANGE_NAME = "readings.exchange";
 
     @Bean
     public TopicExchange readingsExchange() {

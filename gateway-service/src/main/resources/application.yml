@@ -1,11 +1,22 @@
 server:
   port: 8081
-  
+
 spring:
   application:
     name: gateway-service
+
   rabbitmq:
     host: localhost
     port: 5672
     username: weather
     password: weather123
+    virtual-host: /
+    listener:
+      simple:
+        auto-startup: true
+
+logging:
+  level:
+    org.springframework.amqp.rabbit.listener: DEBUG
+    org.springframework.amqp: INFO
+    mk.ukim.finki.gatewayservice: DEBUG

@@ -1,19 +1,17 @@
 package mk.ukim.finki.gatewayservice.service;
 
-import mk.ukim.finki.gatewayservice.config.RabbitConfig;
 import mk.ukim.finki.gatewayservice.model.AlertMessage;
+import mk.ukim.finki.gatewayservice.model.MetricMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
-/**
- * Forwards alerts from RabbitMQ to WebSocket topics:
- *   /topic/alerts/<area>
- *
- * Example: /topic/alerts/gazi_baba
- */
 @Service
 public class AlertForwarder {
+
+    private static final Logger log = LoggerFactory.getLogger(AlertForwarder.class);
 
     private final SimpMessagingTemplate messagingTemplate;
 
@@ -21,20 +19,17 @@ public class AlertForwarder {
         this.messagingTemplate = messagingTemplate;
     }
 
-    @RabbitListener(queues = RabbitConfig.GW_ALERTS_QUEUE)
+    @RabbitListener(queues = "gw.alerts")
     public void onAlert(AlertMessage alert) {
-    String area = alert.getArea();
-    if (area == null || area.isBlank()) area = "unknown";
+        String city = (alert.getArea() == null ? "unknown" : alert.getArea()).toLowerCase();
+        messagingTemplate.convertAndSend("/topic/alerts/" + city, alert);
+        log.info("[GATEWAY] Alert -> /topic/alerts/{} level={}", city, alert.getLevel());
+    }
 
-    String areaKey = area.toLowerCase().replace(" ", "_");
-
-    String destinationArea = "/topic/alerts/" + areaKey;
-    String destinationAll  = "/topic/alerts/all";
-
-    messagingTemplate.convertAndSend(destinationArea, alert);
-    messagingTemplate.convertAndSend(destinationAll, alert);
-
-    System.out.println("[GATEWAY] Forwarded alert to " + destinationArea + " and " + destinationAll +
-            ": " + alert.getLevel());
-}
+    @RabbitListener(queues = "gw.metrics")
+    public void onMetric(MetricMessage metric) {
+        String city = (metric.getArea() == null ? "unknown" : metric.getArea()).toLowerCase();
+        messagingTemplate.convertAndSend("/topic/metrics/" + city, metric);
+        log.info("[GATEWAY] Metric -> /topic/metrics/{} {}={}", city, metric.getMetric(), metric.getValue());
+    }
 }

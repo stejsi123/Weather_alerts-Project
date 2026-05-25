@@ -15,7 +15,7 @@ public class SkopjeAreaResolver {
         // ✅ Order matters because boxes overlap.
         // We go from more "specific" areas to broader ones.
 
-        // Aerodrom (SE, near airport / south of Vardar)
+        // Aerodrom (SE)
         if (lat >= 41.93 && lat <= 42.00 && lon >= 21.44 && lon <= 21.54) return "aerodrom";
 
         // Kisela Voda (S / SE, below Aerodrom)

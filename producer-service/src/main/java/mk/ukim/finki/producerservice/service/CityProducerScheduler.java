@@ -1,5 +1,6 @@
 package mk.ukim.finki.producerservice.service;
 
+
 import mk.ukim.finki.producerservice.area.SkopjeAreaResolver;
 import mk.ukim.finki.producerservice.client.MeasurementProducer;
 import mk.ukim.finki.producerservice.config.PulseEcoProperties;
@@ -26,25 +27,25 @@ public class CityProducerScheduler {
     private final PulseEcoProperties properties;
     private final PulseEcoClient pulseEcoClient;
     private final MeasurementProducer measurementProducer;
-    private final SkopjeAreaResolver skopjeAreaResolver;
+
 
     public CityProducerScheduler(PulseEcoProperties properties,
-                                 PulseEcoClient pulseEcoClient,
-                                 MeasurementProducer measurementProducer,
-                                 SkopjeAreaResolver skopjeAreaResolver,
-                                 @Value("${producer.poll-interval-ms:60000}") long pollIntervalMs) {
-        this.properties = properties;
-        this.pulseEcoClient = pulseEcoClient;
-        this.measurementProducer = measurementProducer;
-        this.skopjeAreaResolver = skopjeAreaResolver;
+                             PulseEcoClient pulseEcoClient,
+                             MeasurementProducer measurementProducer,
+                             SkopjeAreaResolver skopjeAreaResolver) {
+    this.properties = properties;
+    this.pulseEcoClient = pulseEcoClient;
+    this.measurementProducer = measurementProducer;
+  
     }
 
-    @Scheduled(fixedDelayString = "${producer.poll-interval-ms:60000}")
-    public void fetchForAllCities() {
-        for (String city : properties.getCities()) {
-            fetchForCity(city);
-        }
+   @Scheduled(fixedDelayString = "${producer.poll-interval-ms:60000}")
+public void fetchForAllCities() {
+    for (PulseEcoProperties.Account acc : properties.getAccounts()) {
+        fetchForCity(acc.getCity());
     }
+}
+
 
     private void fetchForCity(String city) {
         try {
@@ -93,22 +94,12 @@ public class CityProducerScheduler {
             value = Double.NaN;
         }
 
-        // ---- resolve area (only for Skopje) ----
-        String area = "unknown_area";
+        // ---- resolve area ----
+        // Skopje: municipality via polygon resolver
+        // Other cities: use city name as area (prevents mixing under "unknown_area")
+      // ---- resolve area (CITY-ONLY MODE) ----
+String area = city.toLowerCase(); // skopje, veles, ohrid, bitola, tetovo, kumanovo
 
-        if ("skopje".equalsIgnoreCase(city)) {
-            String pos = raw.getPosition(); // "lat,lon"
-            if (pos != null && pos.contains(",")) {
-                try {
-                    String[] parts = pos.split(",");
-                    double lat = Double.parseDouble(parts[0].trim());
-                    double lon = Double.parseDouble(parts[1].trim());
-                    area = skopjeAreaResolver.resolve(lat, lon);
-                } catch (Exception ignored) {
-                    area = "unknown_area";
-                }
-            }
-        }
 
         // ---- build measurement ----
         return new CityMeasurement(

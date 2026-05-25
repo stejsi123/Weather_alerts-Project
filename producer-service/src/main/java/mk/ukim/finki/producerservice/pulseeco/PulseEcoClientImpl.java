@@ -1,67 +1,58 @@
 package mk.ukim.finki.producerservice.pulseeco;
 
-import java.util.Arrays;
-import java.util.List;
-
+import mk.ukim.finki.producerservice.config.PulseEcoProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
-// makes HTTP req to pulse.eco to recieve env data
-// RestTemplate which is configured with Basic Authentication in RestTemplateConfig.
-
-// API Endpoints:
-// https://skopje.pulse.eco/rest/current
-// https://bitola.pulse.eco/rest/current
-// https://ohrid.pulse.eco/rest/current
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
 
 @Service
 public class PulseEcoClientImpl implements PulseEcoClient {
 
-    /** RestTemplate is configured with authentication in RestTemplateConfig */
+    private static final Logger log = LoggerFactory.getLogger(PulseEcoClientImpl.class);
+
     private final RestTemplate restTemplate;
+    private final PulseEcoProperties props;
 
-    /**
-     * Constructor - Spring automatically injects RestTemplate
-     */
-    public PulseEcoClientImpl(RestTemplate restTemplate) {
+    public PulseEcoClientImpl(RestTemplate restTemplate, PulseEcoProperties props) {
         this.restTemplate = restTemplate;
+        this.props = props;
     }
 
-    /**
-     * Builds the base URL for a city's pulse.eco API
-     * 
-     * @param cityName City name (e.g., "skopje", "bitola")
-     * @return Base URL (e.g., "https://skopje.pulse.eco/rest")
-     */
     private String baseUrl(String cityName) {
-        // Convert city name to lowercase and build URL
-        // Examples:
-        // - "skopje" -> "https://skopje.pulse.eco/rest"
-        // - "bitola" -> "https://bitola.pulse.eco/rest"
-        return "https://" + cityName.toLowerCase() + ".pulse.eco/rest";
+        String c = cityName == null ? "" : cityName.trim().toLowerCase();
+        return "https://" + c + ".pulse.eco/rest";
     }
 
-    /**
-     * Fetches current sensor data from pulse.eco API
-     * 
-     * Makes a GET request to: https://{cityName}.pulse.eco/rest/current
-     * The API returns a JSON array of sensor readings.
-     * 
-     * @param cityName City name (e.g., "skopje", "bitola", "ohrid")
-     * @return List of RawDataView objects (one per sensor reading)
-     *         Returns empty list if API call fails or returns null
-     */
     @Override
     public List<RawDataView> getCurrentData(String cityName) {
-        // Build full URL: base URL + "/current"
-        // Example: "https://skopje.pulse.eco/rest/current"
-        String url = baseUrl(cityName) + "/current";
-        
-        // Make HTTP GET request and automatically deserialize JSON response to RawDataView array
-        // RestTemplate handles authentication automatically (via interceptor in RestTemplateConfig)
-        RawDataView[] response = restTemplate.getForObject(url, RawDataView[].class);
-        
-        // Return list (empty if response is null)
-        return response == null ? List.of() : Arrays.asList(response);
+        String cityTrimmed = cityName == null ? "" : cityName.trim();
+        String url = baseUrl(cityTrimmed) + "/current";
+
+        var acc = props.accountFor(cityTrimmed);
+
+        // DEBUG (safe): helps you prove if whitespace exists
+        log.debug("PulseEco auth selected: city='{}' username='{}' (passLen={}) url={}",
+                acc.getCity(),
+                acc.getUsername(),
+                acc.getPassword() == null ? -1 : acc.getPassword().length(),
+                url
+        );
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBasicAuth(acc.getUsername(), acc.getPassword(), StandardCharsets.UTF_8);
+
+        HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+        ResponseEntity<RawDataView[]> resp =
+                restTemplate.exchange(url, HttpMethod.GET, entity, RawDataView[].class);
+
+        RawDataView[] body = resp.getBody();
+        return body == null ? List.of() : Arrays.asList(body);
     }
 }
